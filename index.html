@@ -219,6 +219,18 @@ header .mini{display:inline-flex;align-items:center;justify-content:center;gap:7
 .req .btn{padding:14px 10px}
 .toast{position:fixed;bottom:24px;left:0;right:0;margin:auto;width:fit-content;max-width:92vw;background:var(--ink);color:#fff;border-radius:12px;padding:12px 18px;font-weight:650;z-index:9}
 
+/* Sohbet */
+.chat{position:fixed;top:70px;right:12px;z-index:8;width:284px;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 8px #0004,0 18px 40px #0005;padding:12px;display:grid;gap:10px}
+.chatH{display:flex;align-items:center;gap:6px}.chatH b{font:700 1rem var(--disp);margin-right:auto}
+.chatH .mini{background:var(--soft);padding:8px 12px;min-width:44px;font-size:.9rem}.chatH .mini:hover{background:var(--kante)}
+.chatL{height:min(280px,38dvh);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:2px}
+.chatL p{max-width:85%;width:fit-content;background:var(--soft);border-radius:13px 13px 13px 4px;padding:8px 12px;overflow-wrap:anywhere;line-height:1.35}
+.chatL p.ben{align-self:flex-end;background:var(--ink);color:#fff;border-radius:13px 13px 4px 13px}
+.chatL p.not{margin:auto;background:none;text-align:center;font-weight:650}
+.chat form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.chat .btn{padding:12px 14px;font-size:.85rem;box-shadow:none}
+.chatP{position:fixed;top:70px;right:12px;z-index:7;max-width:284px;min-height:44px;background:#fff;color:var(--ink);text-align:left;border-radius:14px 4px 14px 14px;box-shadow:0 5px #0004;padding:10px 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bChat i{font:800 .8rem/1 var(--disp);min-width:22px;padding:5px 6px;border-radius:11px;background:var(--rot-f);color:#fff;text-align:center}#bChat i:empty{display:none}
+
 /* Sonuç: orijinaldeki gibi, iki yanda oyuncular, ortada tek satır sonuç */
 .game.over{color:#fff}
 .over .cam{border-color:#fff}.over .on .cam{border-color:var(--gelb)}
@@ -274,6 +286,7 @@ dialog form{display:grid;gap:14px}
   [data-s=game] .online,[data-s=room] .online,[data-s=end] .online,[data-s=game] .logo,[data-s=room] .logo{display:none}
   [data-s=game] header>.mini:not([hidden]),[data-s=room] header>.mini:not([hidden]){flex:1 0 auto}
   .how{grid-template-columns:1fr}
+  .chat,.chatP{top:66px}.chat{width:min(340px,calc(100vw - 24px))}.chatP{max-width:min(340px,calc(100vw - 24px))}.chatL{height:min(170px,28dvh)}
   header{padding:8px 12px;gap:6px}.logo{font-size:1.1rem}.mini{padding:9px 11px;font-size:.9rem}
   .game,.game.solo{grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;gap:8px 12px;padding:0 14px}
   .game.solo .seat{grid-column:1/-1}
@@ -306,14 +319,14 @@ dialog form{display:grid;gap:14px}
   <a class="mini" id="bYaz" href="https://www.instagram.com/mehmet.emr_esen/" target="_blank" rel="noopener noreferrer" aria-label="İstek, öneri, şikayet: Instagram’dan yaz" title="Instagram’dan yaz"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.2" cy="6.8" r=".6"/></svg><span class="gen">İstek, öneri, şikayet</span><span class="dar">Öneri yaz</span></a>
   <button class="mini" id="bHear" hidden></button>
   <button class="mini" id="bTalk" hidden></button>
-
+  <button class="mini" id="bChat" aria-expanded="false" aria-controls="chat" hidden></button>
   <button class="mini" id="bQuit" hidden>Çık</button>
 </header>
 
 <main id="home">
   <div class="hero">
     <div class="pitch">
-      <h1>Gör, çevir, süreyi kap.</h1>
+      <h1>Gör, söyle, süreyi kap.</h1>
       <p id="invite">Arkadaşınla sesli Almanca düellosu. Çeviriyi söyle, sıra ona geçsin. Önce süresi biten kaybeder.</p>
       <form class="gate" id="fOnline">
         <label class="f">Adın<input id="n3" maxlength="18" autocomplete="off"></label>
@@ -421,6 +434,12 @@ dialog form{display:grid;gap:14px}
 </main>
 
 <dialog class="req" id="req" aria-labelledby="reqT"><form method="dialog"><p id="reqT"><b></b><span></span></p><div class="two"><button class="btn y" id="bYes">Katıl</button><button class="btn q" id="bNo">Vazgeç</button></div></form></dialog>
+<aside class="chat" id="chat" aria-label="Sohbet" hidden>
+  <div class="chatH"><b>Sohbet</b><button class="mini" type="button" id="bSus"></button><button class="mini" type="button" id="bChatX" aria-label="Sohbeti kapat">✕</button></div>
+  <div class="chatL" id="chatL" role="log"></div>
+  <form id="fChat"><input id="chatI" maxlength="200" aria-label="Mesajın" placeholder="Mesaj yaz" autocomplete="off"><button class="btn">Gönder</button></form>
+</aside>
+<button class="chatP" type="button" id="chatP" hidden></button>
 <div class="toast" id="toast" role="status" hidden></div>
 <audio id="rival" autoplay></audio>
 <dialog class="req" id="gone" aria-labelledby="goneT"><form method="dialog"><p><b id="goneT"></b><span id="goneP"></span></p><button class="btn y">Tamam</button></form></dialog>
@@ -5041,12 +5060,10 @@ const SCREENS=["home","pick","lobby","game","end"];
 const ICON={
   ses:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',
   sesX:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>',
-  soz:'<path d="M12 4a8 8 0 0 0-7 12l-1 4 4-1a8 8 0 1 0 4-15z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
-  sozX:'<path d="M12 4a8 8 0 0 0-7 12l-1 4 4-1a8 8 0 1 0 4-15z"/><path d="M4 3l16 18"/>',
   mik:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
   mikX:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 3l16 18"/>',
 
-
+  yaz:'<path d="M4 4.500h16v12H11.500L7 20.500v-4H4z"/><path d="M8 8.800h8M8 12.200h5"/>',
   kar:'<path d="M3 7h3c5 0 7 10 12 10h3M3 17h3c2 0 3.400-1.600 4.600-3.600M13.500 9.700C14.700 8.100 16 7 18 7h3M18.500 4.500L21 7l-2.500 2.500M18.500 14.500L21 17l-2.500 2.500"/>',
   kisi:'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500a6 6 0 0 1 3.500 5.500"/>'
 };
@@ -5059,6 +5076,7 @@ const seats=()=>document.querySelectorAll("#game .seat");
 function show(id,s=id){
   const on=!!net.conn;
   $("bHear").hidden=$("bTalk").hidden=!on||(id!=="game"&&id!=="end");
+  chat.goster(on&&(id==="game"||id==="end"));
   if(!$(id).hidden&&document.body.dataset.s===s)return;
   SCREENS.forEach(x=>$(x).hidden=x!==id);document.body.dataset.s=s;
   $("bYaz").hidden=$("bTry").hidden=id!=="home";$("bQuit").hidden=id==="home"||id==="lobby"||id==="pick";
@@ -5119,7 +5137,8 @@ function render(){
   const m=mine();$("ans").inert=!m;$("ans").style.opacity=m?1:.4;
   if(m){
     heard(ear.hint(),ear.on);
-    if(matchMedia("(pointer:fine)").matches)$("txt").focus({preventScroll:true});
+    chat.sira();
+    if(matchMedia("(pointer:fine)").matches&&!chat.yaziyor())$("txt").focus({preventScroll:true});
     if(PHONE&&voice.tek)voice.sync();
     ear.listen(langOf(S.q.dir),S.qid);
   }else{heard(S.names[S.turn]+" cevaplıyor");ear.mute();if(PHONE)voice.sira()}
@@ -5258,7 +5277,7 @@ document.querySelectorAll(".sayPas").forEach(c=>{
   c.checked=sayPas;c.closest("label").hidden=!ear.can;
   c.onchange=()=>{
     sayPas=c.checked;document.querySelectorAll(".sayPas").forEach(x=>x.checked=sayPas);
-    if(mine()){heard(ear.hint(),ear.on);if(matchMedia("(pointer:fine)").matches)$("txt").focus({preventScroll:true})}
+    if(mine()){heard(ear.hint(),ear.on);if(matchMedia("(pointer:fine)").matches&&!chat.yaziyor())$("txt").focus({preventScroll:true})}
   };
 });
 /* Mikrofon deneme penceresi */
@@ -5339,7 +5358,7 @@ function toast(t){$("toast").textContent=t;$("toast").hidden=false;clearTimeout(
 
 /* ---------- Katılmadan önce sorma ----------
    Bekleyen birine basan kişiye sorulur; bekleyenin ayrıca onaylaması gerekmez. */
-const nick=(s,d)=>(typeof s==="string"&&s.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,"").trim().slice(0,18))||d;
+const nick=(s,d,uz=18)=>(typeof s==="string"&&s.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,"").trim().slice(0,uz))||d;
 const full=c=>{if(c.open)c.send({t:"full"});setTimeout(()=>c.close(),500)};
 const ask={o:null,
   // o: bekleyen kişi (canlı listeden)
@@ -5402,7 +5421,7 @@ const net={role:null,peer:null,conn:null,name:"",code:"",mic:null,calls:[],
       if(miss>=0&&++miss>6){clearInterval(t);c.close();if(this.conn===c)c.emit("close")}
     },2000);
   },
-  wire(c){this.conn=c;ask.close();this.nabiz(c);
+  wire(c){this.conn=c;ask.close();this.nabiz(c);chat.sifir();setTimeout(()=>{if(this.conn===c)this.send({t:"sohbet"})},1000);
     if(c.yavas){
       c.on("data",m=>{if(m&&m.t==="ses"&&this.conn===c)sesHat.al(m)});
       if(sesHat.var())sesHat.kur();else setTimeout(()=>{if(this.conn===c&&(voice.hear||voice.talk))toast("Bu tarayıcıda rakiple sesli konuşma çalışmıyor. Chrome ya da Edge ile dene.")},1500);
@@ -5569,7 +5588,7 @@ const sesHat={x:null,hazir:null,tur:0,dur:null,dec:null,out:null,ne:0,ts:0,
 const voice={hear:true,talk:true,
   ui(){
     btn("bHear",this.hear?"ses":"sesX",this.hear?"Rakibin sesini kapat":"Rakibin sesini aç",!this.hear,true);
-    btn("bTalk",this.talk?"soz":"sozX",this.talk?"Sesim gitmesin":"Sesim gitsin",!this.talk,true);
+    btn("bTalk",this.talk?"mik":"mikX",this.talk?"Sesim gitmesin":"Sesim gitsin",!this.talk,true);
     $("rival").muted=!this.hear;
     if(net.mic)net.mic.getAudioTracks().forEach(t=>t.enabled=this.talk);
   },
@@ -5665,6 +5684,7 @@ function fromGuest(d){
     setCfg(o,1);
   }
   else if(d.t==="again"||d.t==="room")afterGame(d.t,1);
+  else chat.al(d);
 }
 // Maç bitince: "again" rövanş, "room" birlikte seviye seçimine dönüş
 function afterGame(k,who){
@@ -5679,9 +5699,50 @@ function afterGame(k,who){
 function fromHost(d){
   if(d.t==="room"){const first=!Rm;Rm=d.r;showRoom();if(first)voice.sync()}
   else if(d.t==="state"){S=d.s;render()}
-
   else if(d.t==="say")toast(String(d.m).slice(0,80));
+  else chat.al(d);
 }
+/* ---------- Sohbet ----------
+   Mesajlar oyunla aynı bağlantıdan gider, hiçbir yerde saklanmaz. Yalnızca düz yazı olarak gösterilir.
+   "sohbet" mesajı bu sürümde sohbet olduğunu söyler: rakibin sayfası eskiyse düğme hiç çıkmaz. */
+const chat={var:false,sus:false,yeni:0,son:0,gelen:[],t:0,
+  sifir(){this.var=this.sus=false;this.yeni=0;this.gelen=[];$("chatI").value="";$("chatL").textContent="";$("chatL").append(el("p","İlk mesajı sen yaz.","not"));this.kapat();this.ui()},
+  goster(on){on=on&&this.var;if($("bChat").hidden===!on)return;$("bChat").hidden=!on;if(!on)this.kapat()},
+  ui(){
+    $("bChat").lastChild.textContent=this.yeni?this.yeni>9?"9+":this.yeni:"";
+    const t="Sohbet"+(this.yeni?", "+this.yeni+" yeni mesaj":"");$("bChat").setAttribute("aria-label",t);$("bChat").title=t;
+    $("bChat").setAttribute("aria-expanded",!$("chat").hidden);$("bSus").textContent=this.sus?"Geri aç":"Sustur";
+  },
+  ac(){$("chat").hidden=false;$("chatP").hidden=true;this.yeni=0;this.ui();$("chatL").scrollTop=1e6;$("chatI").focus({preventScroll:true})},
+  kapat(){$("chat").hidden=$("chatP").hidden=true;$("bChat").setAttribute("aria-expanded",false)},
+  yaziyor(){return !$("chat").hidden&&document.activeElement===$("chatI")&&!!$("chatI").value},
+  // Dar ekranda kutu soruyu örter: sıra sana gelince kapanır, yazmaktaysan kapanmaz
+  sira(){if(!$("chat").hidden&&!this.yaziyor()&&matchMedia("(max-width:860px)").matches)this.kapat()},
+  ekle(m,cls){
+    const l=$("chatL"),n=l.querySelector(".not");if(n)n.remove();
+    l.append(el("p",m,cls));while(l.children.length>100)l.firstChild.remove();l.scrollTop=1e6;
+  },
+  yolla(){
+    const i=$("chatI"),m=i.value.trim().slice(0,200),n=Date.now();if(!m||!net.conn||n-this.son<500)return;
+    this.son=n;net.send({t:"chat",m});this.ekle(m,"ben");i.value="";
+  },
+  al(d){
+    if(d.t==="sohbet"){if(!this.var){this.var=true;net.send({t:"sohbet"});this.goster(["game","end"].some(x=>!$(x).hidden))}return}
+    if(d.t!=="chat"||this.sus)return;
+    const m=nick(typeof d.m==="string"?d.m.slice(0,200):"","",200),n=Date.now();if(!m)return;
+    // Arka arkaya yağdırana sınır: 5 saniyede en çok 12 mesaj
+    this.gelen=this.gelen.filter(x=>n-x<5000);if(this.gelen.length>=12)return;this.gelen.push(n);
+    this.ekle(m);if(!$("chat").hidden)return;
+    this.yeni++;this.ui();const p=$("chatP");p.textContent="";p.append(el("b",((Rm&&Rm.names[1-me])||"Rakibin")+": "),m);
+    p.hidden=$("bChat").hidden;clearTimeout(this.t);this.t=setTimeout(()=>p.hidden=true,4500);
+  }
+};
+btn("bChat","yaz","Sohbet",null,true);$("bChat").append(el("i"));chat.ui();
+$("bChat").onclick=()=>$("chat").hidden?chat.ac():chat.kapat();$("chatP").onclick=()=>chat.ac();
+$("bChatX").onclick=()=>{chat.kapat();$("bChat").focus()};
+$("chat").onkeydown=e=>{if(e.key==="Escape"){chat.kapat();$("bChat").focus()}};
+$("bSus").onclick=()=>{chat.sus=!chat.sus;chat.ui();toast(chat.sus?"Rakibinin mesajları artık gelmeyecek.":"Rakibinin mesajları yine gelecek.")};
+$("fChat").onsubmit=e=>{e.preventDefault();chat.yolla()};
 async function join(code){
   net.close();voice.hear=voice.talk=true;net.name=$("n3").value.trim()||"Oyuncu 2";net.role="guest";me=1;net.code=code;
   lobby("Odaya giriliyor",code,ear.on?MIC:"Bağlanıyor…",false);
@@ -5845,7 +5906,7 @@ const find={on:false,k:null,d:"de",since:0,busy:null,skip:new Map(),
 setInterval(()=>{if(find.on){find.go();if(!$("pick").hidden)pickHead()}},1000);
 voice.pick={hear:null,talk:null};
 try{const v=JSON.parse(localStorage.getItem("wd-ses"));if(v)for(const k of["hear","talk"])if(typeof v[k]==="boolean")voice.pick[k]=v[k]}catch(e){}
-[["fHear","hear","ses"],["fTalk","talk","soz"]].forEach(([f,k,ic])=>{
+[["fHear","hear","ses"],["fTalk","talk","mik"]].forEach(([f,k,ic])=>{
   $(f).querySelector("legend").insertAdjacentHTML("afterbegin",svg(ic));
   const bs=$(f).querySelectorAll("button"),ui=()=>bs.forEach(b=>b.setAttribute("aria-pressed",voice.pick[k]===(b.dataset.v==="1")));
   bs.forEach(b=>b.onclick=()=>{voice.pick[k]=b.dataset.v==="1";$(f).classList.remove("warn");ui();try{localStorage.setItem("wd-ses",JSON.stringify(voice.pick))}catch(e){}});ui();
