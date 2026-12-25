@@ -5345,7 +5345,7 @@ const ask={o:null,
   // o: bekleyen kişi (canlı listeden)
   // kendi: aranan kategoriler onunkiyle aynı değilse { k, d }; istemezse kendi araması başlar
   join(o,kendi){
-    if(!find.ready())return;
+    if(!find.ready(()=>this.join(o,kendi)))return;
     this.o=o;this.kendi=kendi||null;$("bNo").textContent=kendi?"Başkasını ara":"Vazgeç";$("reqT").firstChild.textContent=o.n;
     $("reqT").lastChild.textContent=`${o.k==="*"?"Seviyesi fark etmiyor":topicName(o.k,o.d)}. Oyuna katılmak istiyor musun?`;
     if(!$("req").open)$("req").showModal();
@@ -5361,6 +5361,12 @@ const ask={o:null,
 $("bYes").onclick=()=>ask.yes();$("bNo").onclick=()=>ask.no();
 
 /* ---------- Online oda (PeerJS) ---------- */
+// Kitaplıklar iki ayrı adresten denenir: biri açılmaz ya da takılırsa öbürüne geçilir
+const kitap=async f=>{
+  for(const u of["https://unpkg.com/","https://cdn.jsdelivr.net/npm/"])
+    try{return await new Promise((ok,no)=>{const s=el("script"),son=g=>()=>{clearTimeout(t);if(g===no)s.remove();g()},t=setTimeout(son(no),7000);s.src=u+f;s.onload=son(ok);s.onerror=son(no);document.head.append(s)})}catch(e){}
+  throw new Error("yok");
+};
 const net={role:null,peer:null,conn:null,name:"",code:"",mic:null,calls:[],
   send(m){
     const c=this.conn;if(!c||!c.open)return;
@@ -5370,7 +5376,7 @@ const net={role:null,peer:null,conn:null,name:"",code:"",mic:null,calls:[],
   },
   async load(){
     if(window.Peer)return;
-    await new Promise((ok,no)=>{const s=el("script");s.src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";s.onload=ok;s.onerror=()=>no(new Error("yok"));document.head.append(s)});
+    await kitap("peerjs@1.5.4/dist/peerjs.min.js");
   },
   close(){
     const p=this.peer;this.role=this.peer=this.conn=null;this.hang();ask.close();hat.sus();
@@ -5716,9 +5722,9 @@ const rid=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>(x%36).toSt
 const TOPIC="wortduell-tr-de/v1/canli";
 const live={id:rid(12),q:null,seen:new Map(),cl:[],
   async start(){
-    try{await new Promise((ok,no)=>{const s=el("script");s.src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";s.onload=ok;s.onerror=no;document.head.append(s)})}catch(e){return this.ui()}
+    while(!window.mqtt)try{await kitap("mqtt@5.10.1/dist/mqtt.min.js")}catch(e){await new Promise(r=>setTimeout(r,3000))}
     ["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"].forEach((u,n)=>{
-      const c=mqtt.connect(u,{clientId:"wd"+n+this.id,clean:true,connectTimeout:9000,reconnectPeriod:6000,will:{topic:TOPIC,payload:JSON.stringify({i:this.id,x:1}),qos:0}});
+      const c=mqtt.connect(u,{clientId:"wd"+n+this.id,clean:true,connectTimeout:9000,reconnectPeriod:2500,will:{topic:TOPIC,payload:JSON.stringify({i:this.id,x:1}),qos:0}});
       c.on("connect",()=>{c.subscribe(TOPIC,()=>{this.pub({h:1});this.ui()});for(const a of hat.adr)c.subscribe(HAT+a,{qos:1})});
       c.on("message",(t,b)=>t===TOPIC?this.got(b):hat.got(t,b,c));c.on("error",()=>{});c.on("close",()=>this.ui());
       this.cl.push(c);
@@ -5751,23 +5757,33 @@ const live={id:rid(12),q:null,seen:new Map(),cl:[],
 /* ---------- Rastgele rakip ----------
    Arayan herkes listeye girer. Aynı şeyi arayan iki kişiden sonra gelen, önce bekleyene bağlanır; önce bekleyen oyunu yönetir. */
 const find={on:false,k:null,d:"de",since:0,busy:null,skip:new Map(),
-  ready(){
+  // Canlı listeye henüz bağlanılmadıysa hata verme: bağlanınca f kendiliğinden çalışır
+  ready(f){
     if(voice.pick.hear===null||voice.pick.talk===null){
       $("fHear").classList.toggle("warn",voice.pick.hear===null);$("fTalk").classList.toggle("warn",voice.pick.talk===null);
       toast("Önce yukarıdan ses seçimlerini yap.");$("voices").scrollIntoView({block:"center"});return false;
     }
-    if(!live.ok)toast("Canlı listeye ulaşılamıyor. İnternetini kontrol et ya da oda kur.");
-    return live.ok;
+    if(live.ok)return true;
+    const b=this.bek={},t0=Date.now();let y=0,ok=0; // bağlanınca kimlerin beklediği gelsin diye bir saniye daha
+    const t=setInterval(()=>{
+      if(this.bek!==b||$("pick").hidden)return clearInterval(t);
+      const n=Date.now()-t0;
+      if(live.ok){if(!ok)ok=n;else if(n-ok>900){clearInterval(t);this.bek=null;$("toast").hidden=true;f()}}
+      else if(n>25000){clearInterval(t);this.bek=null;toast("Bu internetten rakip listesine bağlanılamadı. Başka bir internetle dene ya da oda kurup kodu arkadaşına gönder.")}
+      else if(n>=y){y+=4000;toast("Bağlanılıyor, birkaç saniye bekle.")}
+    },150);
+    return false;
   },
   // Düğmeye basınca: o seviyede bekleyen varsa önce sor, yoksa aramaya başla
   pick(k,d){
+    if(!this.ready(()=>this.pick(k,d)))return;
     if(isQ(k))d="tr";
     // Aynısını bekleyen yoksa ortak kategorisi olan da olur
     const o=live.waiting().filter(o=>o.d===d&&ortak(k,o.k)&&!(this.skip.get(o.i)>Date.now())).sort((a,b)=>(b.k===k)-(a.k===k)||a.t-b.t)[0];
     o?ask.join(o,o.k===k?null:{k,d}):this.start(k,d);
   },
   async start(k,d){
-    if(!this.ready())return;
+    if(!this.ready(()=>this.start(k,d)))return;
     this.stop();this.on=true;this.k=k;this.d=d;pickSet=k==="*"?null:k;if(pickSet&&!isQ(k))pickDir=d;this.since=Date.now();const mark=this.mark={};
     net.close();net.name=$("n3").value.trim()||"Oyuncu";drawPick();
     try{await Promise.all([net.load(),ear.warm(d)])}catch(e){if(this.mark===mark){this.stop();drawPick();toast("Bağlantı kurulamadı.")}return}
@@ -5824,7 +5840,7 @@ const find={on:false,k:null,d:"de",since:0,busy:null,skip:new Map(),
   },
   fail(){const b=this.busy;if(!b)return;clearTimeout(b.t);this.busy=null;this.skip.set(b.i,Date.now()+6000);b.x.close();setTimeout(()=>this.go(),300)},
   voice(){voice.hear=voice.pick.hear;voice.talk=voice.pick.talk;voice.sync()},
-  stop(){const b=this.busy;this.busy=null;if(b){clearTimeout(b.t);b.x.close()}this.on=false;this.mark=null;if(live.q){live.q=null;live.pub()}}
+  stop(){const b=this.busy;this.busy=this.bek=null;if(b){clearTimeout(b.t);b.x.close()}this.on=false;this.mark=null;if(live.q){live.q=null;live.pub()}}
 };
 setInterval(()=>{if(find.on){find.go();if(!$("pick").hidden)pickHead()}},1000);
 voice.pick={hear:null,talk:null};
@@ -5866,7 +5882,7 @@ function drawPick(){
   $("bGo").disabled=!pickSet||ayni;$("bGo").textContent=ayni?"Aranıyor":pickSet?ad(pickSet)+" ile rakip ara":"Kategori seç, sonra ara";
 }
 $("bFind").onclick=openPick;
-$("bAny").onclick=()=>{const w=live.waiting().sort((a,b)=>a.t-b.t)[0];w?ask.join(w):find.start("*","de")};
+$("bAny").onclick=function f(){if(!find.ready(f))return;const w=live.waiting().sort((a,b)=>a.t-b.t)[0];w?ask.join(w):find.start("*","de")};
 $("bPickX").onclick=()=>{if(find.on){find.stop();ear.stop();net.close();drawPick()}else goHome()};
 document.querySelectorAll("#pDirs button").forEach(b=>b.onclick=()=>{if(pickDir!==b.dataset.d)pickSet=null;pickDir=b.dataset.d;drawPick()});
 $("bSilP").onclick=()=>{pickSet=null;drawPick()};
