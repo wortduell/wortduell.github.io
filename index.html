@@ -213,6 +213,12 @@ header .mini{display:inline-flex;align-items:center;justify-content:center;gap:7
 .mini:disabled{opacity:.5;pointer-events:none}
 .lvs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 12px;align-self:stretch}
 
+/* Kendi listem: kartların altında, iki sekmede de durur */
+#oz{margin-top:4px;display:flex;align-items:stretch;gap:12px}#oz .card{flex:1;min-width:0;min-height:88px}#oz .card>span:not(.sign),#oz .card b{padding-right:34px;overflow-wrap:anywhere}#oz .mini{flex:none;max-width:118px}
+#oz .card.t .sign{top:13px;bottom:auto}
+textarea{font:inherit;color:var(--ink);border:0;background:var(--soft);border-radius:12px;padding:13px 15px;width:100%;height:min(240px,32dvh);resize:vertical;line-height:1.5}
+textarea:focus-visible{outline-color:var(--blau);outline-offset:0}
+#ozDlg{width:min(540px,94vw)}#ozDlg h2{font-size:1.4rem;line-height:1.15}.ozS{background:var(--soft);border-radius:12px;padding:10px 14px;display:grid;gap:3px;overflow-wrap:anywhere}.ozS span:empty{display:none}#ozH{color:#b32a0f;font-weight:650}
 .lvs .card:disabled{cursor:default;transform:none;box-shadow:0 6px 0 var(--d)}
 .req{text-align:center}
 .req b{display:block;font:850 1.5rem/1.2 var(--disp);letter-spacing:-.02em;overflow-wrap:anywhere}
@@ -341,7 +347,7 @@ dialog form{display:grid;gap:14px}
     <div class="boardbox">
       <div class="pill tabs" role="group" aria-label="Kategori türü"></div>
       <div class="board" id="board"></div>
-      <p class="hint">Güvendiğin kategoriye bas, odanı onunla kur. Odada başkalarını da ekleyebilirsin.</p>
+      <p class="hint">Güvendiğin kategoriye bas, odanı onunla kur. Odada başkalarını ya da kendi kelimelerini de ekleyebilirsin.</p>
     </div>
   </div>
   <section class="how">
@@ -407,6 +413,7 @@ dialog form{display:grid;gap:14px}
     <div class="pill tabs" role="group" aria-label="Kategori türü"></div>
     <div class="cokr"><p class="cok" id="cokT" aria-live="polite"></p><button class="mini" type="button" id="bSil" aria-label="Seçili kategorileri temizle" hidden>Temizle</button></div>
     <div class="lvs" id="lvs"></div>
+    <div class="lvs" id="oz" hidden><button class="mini" type="button" id="bOzD"></button></div>
   </div>
   <div class="play">
     <div class="last" id="last" aria-live="polite"></div>
@@ -444,6 +451,14 @@ dialog form{display:grid;gap:14px}
 <audio id="rival" autoplay></audio>
 <dialog class="req" id="gone" aria-labelledby="goneT"><form method="dialog"><p><b id="goneT"></b><span id="goneP"></span></p><button class="btn y">Tamam</button></form></dialog>
 <dialog class="req" id="micDlg" aria-labelledby="micT"><form method="dialog"><p aria-live="polite"><b id="micT"></b><span id="micP"></span></p><button class="btn">Kapat</button></form></dialog>
+<dialog id="ozDlg" aria-labelledby="ozB"><form id="fOz">
+  <h2 id="ozB">Kendi kelimelerini ekle</h2>
+  <p>Her satıra bir kelime yaz. Excel, Quizlet ya da Word’den kopyalayıp yapıştırabilirsin.</p>
+  <textarea id="ozT" aria-label="Kelime listesi" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="der Vertrag = sözleşme, anlaşma&#10;kündigen = feshetmek&#10;zuverlässig = güvenilir"></textarea>
+  <p class="ozS" aria-live="polite"><b id="ozN"></b><span id="ozI"></span><span id="ozH"></span></p>
+  <div class="two"><button class="btn y" id="bOzK">Odaya ekle</button><button class="btn q" type="button" id="bOzX">Vazgeç</button></div>
+  <button class="link" type="button" id="bOzS">Listemi sil</button>
+</form></dialog>
 <dialog id="dlg"><form id="fLocal">
   <h2>Kimler oynuyor?</h2>
   <label class="f">1. oyuncu<input id="n1" maxlength="18" autocomplete="off"></label>
@@ -7395,18 +7410,79 @@ const isGap=k=>k==="Bağlaçlar"||k==="Verben mit Präposition";
 const parca=k=>k?k.split("+"):[];
 const isQ=k=>!!k&&parca(k).every(x=>Object.hasOwn(SORULAR,x)),isLv=k=>!!k&&parca(k).every(x=>Object.hasOwn(KELIMELER,x));
 const KAT=[...Object.keys(LISTE),...Object.keys(SORULAR)];
-const havuz=lv=>isQ(lv)?ASKS.filter(w=>w.lv===lv):lv==="Genel"?WORDS.filter(w=>isLv(w.lv)):WORDS.filter(w=>w.lv===lv);
+/* Oyuncunun kendi yapıştırdığı liste. Yalnızca odada seçilir (KAT'ta yok, rastgele rakip aramaya giremez).
+   ozel: odada o an geçerli olan liste. Kelimeler odayı kuranda durur, karşıya yalnızca sorulan kelime gider. */
+const OZ="Özel liste",OZMAX=500;let ozel=[];
+const havuz=lv=>lv===OZ?ozel:isQ(lv)?ASKS.filter(w=>w.lv===lv):lv==="Genel"?WORDS.filter(w=>isLv(w.lv)):WORDS.filter(w=>w.lv===lv);
 // Aynı kelime iki kategoride de varsa bir kez sorulur
 const pool=k=>{const a=parca(k),g=new Set();return a.length<2?havuz(k):a.flatMap(havuz).filter(w=>{const x=w.q?w.lv+w.q:w.de[0];return g.has(x)?false:g.add(x)})};
 const count=k=>pool(k).length+(isQ(k)?" soru":parca(k).some(isQ)?" kelime ve soru":" kelime");
-const birlesik=a=>KAT.filter(k=>a.includes(k)).join("+");
-const gecerli=k=>typeof k==="string"&&k.length>0&&k.length<300&&birlesik(parca(k))===k&&!(parca(k).includes("Genel")&&parca(k).filter(isLv).length>1);
+const birlesik=a=>[OZ,...KAT].filter(k=>a.includes(k)).join("+");
+const gecerli=k=>typeof k==="string"&&k.length>0&&k.length<300&&!parca(k).includes(OZ)&&birlesik(parca(k))===k&&!(parca(k).includes("Genel")&&parca(k).filter(isLv).length>1);
 const ortak=(a,b)=>birlesik(parca(a).filter(x=>parca(b).includes(x)));
 // Basılan kategoriyi ekler ya da çıkarır. "Genel" zaten bütün seviyeler, tek tek seviyelerle birlikte seçilmez.
 const degis=(l,k)=>{let a=parca(l);if(a.includes(k))a=a.filter(x=>x!==k);else{if(isLv(k))a=a.filter(x=>!isLv(x)||(k!=="Genel"&&x!=="Genel"));a.push(k)}return birlesik(a)||null};
 const ad=k=>{const a=parca(k),s=a.join(" + ");return a.length<3||s.length<27?s:a[0]+" + "+(a.length-1)+" kategori"};
 // Listede ve "Doğru" yazısında görünen Almanca
 const shown=w=>!w.q?w.de.join(" / "):isGap(w.lv)?w.q.replace("___",w.de[0]).replace(/^./,c=>c.toLocaleUpperCase("de")):w.q+(w.lv==="Zıt anlam"?" ↔ ":" = ")+w.de.slice(0,3).join(", ");
+
+/* ---------- Kendi listem: yapıştırılan yazıyı okuma ----------
+   Satır biçimleri: "der Vertrag = sözleşme, anlaşma", Excel/Quizlet (sekmeli), "Vertrag - sözleşme", "Vertrag; sözleşme".
+   Döner: w kelimeler, bad okunamayan satır numaraları, ters Türkçesi solda yazılmış mı, cok sınırı aştı mı */
+const ARTI=/^(der|die|das) /;
+function ozOku(s){
+  const L=[],bad=[];
+  s.slice(0,80000).split(/\r\n|\r|\n/).forEach((l,i)=>{
+    l=l.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\u00a0/g," ").normalize("NFC");if(!l.trim())return;
+    let a;
+    if(l.trim().includes("\t")){
+      a=l.split("\t").map(x=>x.trim().replace(/^"(.*)"$/,"$1").trim()).filter(Boolean);
+      if(a.length>2&&/^\d+[.)]?$/.test(a[0]))a.shift(); // sıra numarası sütunu
+      if(a.length>2&&/^(der|die|das)$/i.test(a[0]))a.splice(0,2,a[0].toLowerCase()+" "+a[1]); // ayrı artikel sütunu
+    }else{
+      l=l.trim().replace(/^[•*·–-]\s+/,"");
+      for(const r of[/\s*=\s*/,/\s*→\s*/,/\s+[–—-]\s+/,/\s*:\s+/,/\s*;\s*/]){const m=r.exec(l);if(m&&m.index>0){a=[l.slice(0,m.index),l.slice(m.index+m[0].length)];break}}
+    }
+    if(!a||a.length<2||!a[0].trim()||!a[1].trim())return bad.push(i+1);
+    if(/^(almanca|deutsch|wort)$/i.test(a[0])||/^(türkçe|türkisch)$/i.test(a[0]))return; // başlık satırı
+    L.push([a[0].trim(),a[1].trim(),i+1]);
+  });
+  // "1. der Vertrag" gibi numaralar yalnızca satırların çoğunda varsa atılır ("1. Mai" kalsın)
+  const no=/^\d+\s*[.)]\s*/;if(L.length>2&&L.filter(x=>no.test(x[0])).length>L.length*.6)L.forEach(x=>x[0]=x[0].replace(no,""));
+  const al=x=>(/^(der|die|das|sich) /i.test(x)?2:0)+(/[äß]/i.test(x)?1:0),tu=x=>/[ışğçİ]/.test(x)?1:0;
+  const ters=L.reduce((t,[a,b])=>t+al(a)+tu(b)-al(b)-tu(a),0)<0,m=new Map();let cok=false;
+  for(const x of L){
+    const [a,b]=ters?[x[1],x[0]]:x;
+    // Almanca: parantezler, "jdn./etw." ve çoğul ekleri atılır; "Vertrag, der" düzeltilir
+    let p=a.replace(/\([^)]*\)/g," ").replace(/(^|[\s/])(?:(?:jm?d[nms]?|etw)\.\s*\/?\s*)+/gi,"$1").split(/[,;/]/).map(s=>s.trim().replace(/\s+/g," ").replace(/[.!]+$/,"")).filter(s=>s&&!/^[-–¨~"]/.test(s));
+    const ar=p.length>1&&/^(der|die|das)(?=$|\s*[-–¨~"])/i.exec(p[1]);if(ar)p.splice(0,2,ar[0].toLowerCase()+" "+p[0]);
+    p=p.map(s=>s.replace(/^(der|die|das|sich) /i,t=>t.toLowerCase()));
+    if(p.length>1&&ARTI.test(p[0])&&a.includes(","))p=p.filter((s,i)=>!i||!s.startsWith("die ")); // "der Vertrag, die Verträge"
+    const de=[...new Set(p)].filter(s=>s.length<=60&&norm(s,"de")).slice(0,6);
+    const tr=[...new Set(b.split(/[,;/](?![^(]*\))/).map(s=>s.trim().replace(/\s+/g," ")))].filter(s=>s.length<=60&&ozSade(s)).slice(0,12);
+    if(!de.length||!tr.length||/^(der|die|das|sich)$/.test(de[0])){bad.push(x[2]);continue}
+    const v=m.get(de[0]);if(v){v.de=[...new Set([...v.de,...de])];v.tr=[...new Set([...v.tr,...tr])];continue}
+    if(m.size>=OZMAX){cok=true;break}
+    m.set(de[0],{lv:OZ,oz:true,de,tr});
+  }
+  return {w:[...m.values()],bad:bad.sort((a,b)=>a-b),ters,cok};
+}
+// Anlamdaki parantez söylenmek zorunda değil: "feshetmek (sözleşme)"
+const ozSade=s=>norm(s.replace(/\([^)]*\)/g," "),"tr")||norm(s,"tr");
+const ozYaz=w=>w.map(x=>x.de.join(" / ")+" = "+x.tr.join(", ")).join("\n");
+// Kendi listendeki kelime oyunun kelimelerinde de varsa oradaki öteki karşılıklar da sayılır
+function ozCevap(w,dir,art){
+  const hep=[...WORDS,...ozel],ayni=(d,e)=>d===e||(!ARTI.test(e)&&d.replace(ARTI,"")===e);
+  if(dir==="de"){
+    const x=hep.filter(x=>x.de.some(d=>w.de.some(e=>ayni(d,e))));
+    return [...new Set([...w.tr,...x.flatMap(y=>y.tr),...x.flatMap(y=>y.de.filter(d=>w.de.some(e=>ayni(d,e)))).flatMap(d=>EKTR.get(d)||[])].map(ozSade))];
+  }
+  const k=s=>s.toLocaleLowerCase("tr"),m=k(w.tr[0]),out=new Set();
+  for(const d of [...w.de,...hep.filter(x=>x.tr.some(t=>k(t)===m)).flatMap(x=>x.de),...EKDE.get(m)||[]]){
+    out.add(norm(d,"de"));const bare=d.replace(/^(der|die|das|sich) /,"");if(bare!==d&&(!art||d.startsWith("sich ")))out.add(norm(bare,"de"));
+  }
+  return [...out];
+}
 
 /* ---------- Cevap kontrolü ---------- */
 function norm(s,lang){
@@ -7422,6 +7498,7 @@ function has(text,cand){
   return false;
 }
 function answers(w,dir,art){
+  if(w.oz)return ozCevap(w,dir,art);
   if(dir==="de"){ // Türkçe cevap: aynı Almanca kelimenin bütün karşılıkları
     return [...new Set(WORDS.filter(x=>x.de.some(d=>w.de.includes(d))).flatMap(x=>x.tr).concat(w.de.flatMap(d=>EKTR.get(d)||[])))].map(s=>norm(s,"tr"));
   }
@@ -7463,7 +7540,7 @@ const EK={
 const unlusuz=s=>{const f=s.match(/^(.{3,})(etmek|olmak)$/),k=f&&OKU.tr(f[1]);return k&&k.replace(/[aeiou]/g,"").length>1?k.slice(0,2)+k.slice(2).replace(/[aeiou]/g,"")+f[2]:""};
 const TANI={};
 function tani(lang){ // bildiğimiz bütün cevaplar: [yazılışı, okunuşu]
-  if(!TANI[lang]){const s=new Set();for(const x of [...[...WORDS,...ASKS].flatMap(w=>lang==="tr"?(w.q?[]:w.tr):[...w.de,...w.ek||[]]),...[...(lang==="tr"?EKTR:EKDE).values()].flat()])s.add(norm(lang==="de"?x.replace(/^(der|die|das|sich) /,""):x,lang).replace(/ /g,""));TANI[lang]={set:s,oku:[...s].map(x=>[x,OKU[lang](x)])}}
+  if(!TANI[lang]){const s=new Set();for(const x of [...[...WORDS,...ASKS,...ozel].flatMap(w=>lang==="tr"?(w.q?[]:w.tr):[...w.de,...w.ek||[]]),...[...(lang==="tr"?EKTR:EKDE).values()].flat()])s.add(norm(lang==="de"?x.replace(/^(der|die|das|sich) /,""):x,lang).replace(/ /g,""));TANI[lang]={set:s,oku:[...s].map(x=>[x,OKU[lang](x)])}}
   return TANI[lang];
 }
 function benzer(text,ok,lang){
@@ -7609,6 +7686,7 @@ function btn(id,icon,label,pressed,short){
 }
 const seats=()=>document.querySelectorAll("#game .seat");
 function show(id,s=id){
+  if(s!=="room"&&$("ozDlg").open){ozTaslak=$("ozT").value;$("ozDlg").close()}
   const on=!!net.conn;
   $("bHear").hidden=$("bTalk").hidden=!on||(id!=="game"&&id!=="end");
   chat.goster(on&&(id==="game"||id==="end"));
@@ -7845,7 +7923,7 @@ const deneme={
 /* ---------- Oda: seviye, yön ve süre burada seçilir ---------- */
 let Rm=null;
 function openRoom(names,mode,code){
-  Rm={mode,code:code||"",names,wins:names.map(()=>0),cfg:{lv:want.lv,dir:want.dir,sec:45,art:false}};
+  Rm={mode,code:code||"",names,wins:names.map(()=>0),cfg:{lv:want.lv,dir:want.dir,sec:45,art:false}};ozBenim();
   want={lv:null,dir:"de"};showRoom();
 }
 function showRoom(){
@@ -7856,6 +7934,7 @@ function showRoom(){
 // Seviyeyi, yönü, süreyi odadaki iki kişi de değiştirebilir; ayarı oda sahibi tutar
 function setCfg(o,who=0){
   if(!Rm)return;if(me===1)return net.send({t:"cfg",o});
+  if(o.tog===OZ&&!Rm.oz)return;
   if(o.tog)o={lv:degis(Rm.cfg.lv,o.tog)};
   // Yön değişince eski yönde seçilenler kalkar
   if(o.dir&&o.dir!==Rm.cfg.dir&&!("lv" in o))o={...o,lv:null};
@@ -7865,7 +7944,7 @@ function setCfg(o,who=0){
 const cokYazi=l=>parca(l).length>1?parca(l).length+" kategori karışık, "+count(l)+". Çıkarmak için tekrar bas.":"Birden fazla seçebilirsin, sorular karışık gelir.";
 function renderRoom(){
   const c=Rm.cfg,own=me!==1,full=Rm.names.every(Boolean),solo=Rm.names.length<2,qq=!!c.lv&&isQ(c.lv);
-  if(c.lv!==shownLv){shownLv=c.lv;const g=document.body.dataset.g==="s";if(c.lv&&!parca(c.lv).some(x=>isLv(x)===g))setGrp(g?"k":"s")}
+  if(c.lv!==shownLv){shownLv=c.lv;const g=document.body.dataset.g==="s";if(c.lv&&!parca(c.lv).some(x=>x===OZ||isLv(x)===g))setGrp(g?"k":"s")}
   show("game","room");$("game").className="game room"+(solo?" solo":"");
   $("bInv").textContent=innerWidth<861?Rm.code:Rm.code+" Daveti kopyala";$("bInv").setAttribute("aria-label",Rm.code+" daveti kopyala");
   seats().forEach((L,i)=>{
@@ -7880,7 +7959,7 @@ function renderRoom(){
   document.querySelectorAll("#dirs button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.d===c.dir)});
   document.querySelectorAll("#lvs button").forEach(b=>{b.setAttribute("aria-pressed",parca(c.lv).includes(b.dataset.k))});
   const cok=parca(c.lv).length;$("cokT").textContent=cokYazi(c.lv);
-  cevir($("lvs"),c.dir);
+  cevir($("lvs"),c.dir);ozCiz();
   const k=$("block");boya(k,c.lv);k.querySelector(".yon").hidden=qq||!c.lv;if(c.lv)cevir(k,qq?"tr":c.dir,qq);else delete k.dataset.d;k.querySelector("span").textContent=ad(c.lv);k.classList.toggle("t",cok>1||(!!c.lv&&!isLv(c.lv)));
   $("rT").textContent=c.lv?(c.lv==="Genel"||cok>1||!isLv(c.lv)?ad(c.lv):c.lv+" "+INFO[c.lv]):"Bir kategori seç";
   const by=c.lv&&Rm.by&&full?`Son seçimi ${Rm.by} yaptı. `:"";
@@ -7888,6 +7967,59 @@ function renderRoom(){
   $("sSec").value=c.sec;$("art").checked=c.art;$("artBox").hidden=qq||c.dir==="de";$("dirs").hidden=qq;
   $("bSil").hidden=!c.lv;$("bStart").hidden=!own;$("bStart").disabled=!c.lv||!full;
 }
+/* ---------- Kendi listem ----------
+   Yazı bu tarayıcıda saklanır. Odadaki iki kişiden biri ekleyebilir; son eklenen geçerli olur.
+   Katılan eklerse liste küçük parçalar halinde odayı kurana gider (yedek hatta mesaj boyu sınırlı). */
+let ozMetin="",ozTaslak=null,ozGelen=null;try{ozMetin=localStorage.getItem("wd-liste")||""}catch(e){}
+const ozGir=w=>{ozel=w;for(const l in TANI)delete TANI[l]};
+// Odayı kuranın kendi listesi (yoksa liste kalkar)
+function ozBenim(){ozGir(ozOku(ozMetin).w);Rm.oz=ozel.length?{n:ozel.length,by:0}:null;if(!Rm.oz)Rm.cfg.lv=birlesik(parca(Rm.cfg.lv).filter(k=>k!==OZ))||null}
+// Listeyi odaya koyar ve onu seçer
+function ozKoy(w,by){
+  if(!Rm||S||Rm.mode==="random"||me===1)return;
+  if(!w.length){if(Rm.oz&&Rm.oz.by===by)ozGir([]),Rm.oz=null;setCfg({lv:birlesik(parca(Rm.cfg.lv).filter(k=>k!==OZ||Rm.oz))||null},by);return}
+  ozGir(w);Rm.oz={n:w.length,by};setCfg({lv:OZ},by);
+}
+const ozSenin=()=>!!Rm.oz&&(me==="both"||Rm.oz.by===me);
+function ozCiz(){
+  // Karşıdaki eski sürümdeyse oz hiç gelmez, kart da çıkmaz
+  const o=Rm.oz,var_=Rm.mode!=="random"&&o!==undefined,b=$("bOz");$("oz").hidden=!var_;if(!var_)return;
+  const t=b.querySelectorAll(":scope>b,:scope>span:not(.sign),:scope>small");
+  t[0].textContent=o&&!ozSenin()?OZ:"Kendi listem";
+  t[1].textContent=!o?"Kendi kelimelerini yapıştır, onlarla "+(Rm.names.length<2?"oyna":"oynayın"):ozSenin()?"Senin kelimelerin":Rm.names[o.by]+" ekledi";
+  t[2].textContent=o?o.n+" kelime":"Liste ekle";
+  if(o)b.setAttribute("aria-pressed",parca(Rm.cfg.lv).includes(OZ));else b.removeAttribute("aria-pressed");
+  $("bOzD").hidden=!o;$("bOzD").textContent=ozSenin()?"Listeyi düzenle":"Kendi listeni ekle";cevir($("oz"),Rm.cfg.dir);
+}
+function ozAc(){
+  $("ozT").value=ozTaslak!==null?ozTaslak:ozMetin;ozTaslak=null;$("bOzS").hidden=!ozMetin;ozBak();$("ozDlg").showModal();$("ozT").focus();$("ozT").scrollTop=0;
+}
+function ozBak(){
+  const r=ozOku($("ozT").value),n=r.w.length,x=r.w[0];
+  $("ozN").textContent=n?n+" kelime tanındı":"Henüz kelime yok";
+  $("ozI").textContent=(x?"İlki: "+x.de.join(" / ")+" → "+x.tr.join(", ")+".":"")+(n&&n<5?" En az 5 kelime gerekiyor.":"")+(r.ters?" Türkçeleri solda yazmışsın, yerlerini değiştirdim.":"")+(r.cok?" En çok "+OZMAX+" kelime olabiliyor, gerisi alınmadı.":"");
+  $("ozH").textContent=r.bad.length?"Anlaşılmayan satır: "+r.bad.slice(0,8).join(", ")+(r.bad.length>8?" ve "+(r.bad.length-8)+" satır daha":"")+". Kelimeyle anlamının arasına = koy.":"";
+  $("bOzK").disabled=n<5;return r.w;
+}
+function ozSakla(s){ozMetin=s;try{s?localStorage.setItem("wd-liste",s):localStorage.removeItem("wd-liste")}catch(e){}}
+function ozYolla(w){
+  if(me!==1)return ozKoy(w,0);
+  const s=ozYaz(w),id=rid(8),n=Math.max(1,Math.ceil(s.length/1500));
+  for(let i=0;i<n;i++)net.send({t:"liste",id,i,n,p:s.slice(i*1500,i*1500+1500)});
+}
+// Katılanın gönderdiği parçalar; sıra karışabilir
+function ozAl(d){
+  if(S||!Rm||Rm.mode==="random"||typeof d.id!=="string"||typeof d.p!=="string"||d.p.length>1500||!Number.isInteger(d.n)||d.n<1||d.n>60||!Number.isInteger(d.i)||d.i<0||d.i>=d.n)return;
+  if(!ozGelen||ozGelen.id!==d.id||ozGelen.n!==d.n)ozGelen={id:d.id,n:d.n,p:new Map()};
+  ozGelen.p.set(d.i,d.p);if(ozGelen.p.size<d.n)return;
+  const s=Array.from({length:d.n},(_,i)=>ozGelen.p.get(i)).join("");ozGelen=null;
+  const w=ozOku(s).w;if(w.length&&w.length<5)return;
+  if(w.length)toast(Rm.names[1]+" kendi listesini ekledi: "+w.length+" kelime.");ozKoy(w,1);
+}
+$("ozT").oninput=ozBak;$("bOzD").onclick=()=>ozAc();$("bOzX").onclick=()=>$("ozDlg").close();
+$("fOz").onsubmit=e=>{e.preventDefault();const w=ozBak();if(w.length<5||!Rm)return;ozSakla($("ozT").value.slice(0,80000));$("ozDlg").close();ozYolla(w)};
+$("bOzS").onclick=()=>{const benim=ozSenin();ozSakla("");$("ozDlg").close();if(benim)ozYolla([]);toast("Listen silindi.")};
+
 // Rakip gidince: kendisi kapatana kadar ekranda kalır
 function gitti(who,p){$("goneT").textContent=who+" ayrıldı";$("goneP").textContent=p;if(!$("gone").open)$("gone").showModal()}
 let toastT=0;
@@ -7972,7 +8104,7 @@ const net={role:null,peer:null,conn:null,name:"",code:"",mic:null,calls:[],
     }
     if(this.role!=="host"||!Rm){const vardi=!!Rm,m=vardi?who+" ayrıldı, oda kapandı.":"Oda kapandı.";goHome(m);if(vardi)gitti(who,"Oda kapandı. Yeni bir oda kurabilirsin.");else toast(m);return}
     this.conn=null;this.hang();
-    run++;Rm.names[1]=null;Rm.by=null;Rm.left=who;Rm.wins=[0,0];showRoom();gitti(who,"Oda açık duruyor, aynı kodla tekrar girebilir.");
+    run++;Rm.names[1]=null;Rm.by=null;Rm.left=who;Rm.wins=[0,0];ozGelen=null;if(Rm.oz&&Rm.oz.by===1)ozBenim();showRoom();gitti(who,"Oda açık duruyor, aynı kodla tekrar girebilir.");
   })},
   onCall(k){
     if(k.metadata&&k.metadata.k==="cam")return k.close(); // kamera yok; eski sürümden gelebilir
@@ -8213,13 +8345,14 @@ function fromGuest(d){
   else if(d.t==="pass")pass(1,d.qid);
   else if(d.t==="cfg"&&!S&&Rm&&d.o&&typeof d.o==="object"){
     const {lv,tog,dir,sec,art}=d.o,o={};
-    if(KAT.includes(tog))return setCfg({tog},1);
+    if(KAT.includes(tog)||tog===OZ)return setCfg({tog},1);
     if(lv===null||gecerli(lv))o.lv=lv;
     if(["de","tr","mix"].includes(dir))o.dir=dir;
     if([30,45,60,90].includes(sec))o.sec=sec;
     if(typeof art==="boolean")o.art=art;
     setCfg(o,1);
   }
+  else if(d.t==="liste")ozAl(d);
   else if(d.t==="again"||d.t==="room")afterGame(d.t,1);
   else chat.al(d);
 }
@@ -8490,12 +8623,12 @@ addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 
 /* ---------- Ana sayfa ---------- */
 const INFO={A1:"Başlangıç",A2:"Temel",B1:"Orta",B2:"Orta üstü",C1:"İleri",Genel:"Hepsi karışık",
-  "Yemekler":"Mutfak ve market","Hayvanlar":"Evcil ve yabani","Almanya'da yaşam":"Ev, resmi işler, üni","Mühendislik":"Makine, elektrik, yazılım","TestDaF":"Sınavda işe yarayan kelimeler",
+  "Yemekler":"Mutfak ve market","Hayvanlar":"Evcil ve yabani","Almanya'da yaşam":"Ev, resmi işler, üni","Mühendislik":"Makine, elektrik, yazılım","TestDaF":"Sınavda işe yarayan kelimeler",[OZ]:"Liste",
   "Zıt anlam":"groß → klein","Eş anlam":"beginnen → anfangen","Bağlaçlar":"Boşluk doldurma","Verben mit Präposition":"warten auf, denken an"};
 const KONU=KAT.filter(k=>!isLv(k));
 /* Her kategorinin kendi rengi: [zemin, alt kenar]. Seviyeler koyu zemin üstüne beyaz, konular açık zemin üstüne koyu yazı. */
 const RENK={A1:["#12803f","#0a4f27"],A2:["#0b7585","#064a55"],B1:["#3b48ff","#1c259f"],B2:["#7a2fd0","#4c1690"],C1:["#cf3315","#8f2009"],Genel:["#44354d","#221a28"],
-  "Yemekler":["#ff9136","#b3530c"],"Hayvanlar":["#a9d83c","#648519"],"Almanya'da yaşam":["#ff7490","#b2375a"],"Mühendislik":["#b7c5d3","#6f7f8f"],"TestDaF":["#fff06a","#b39a12"],
+  "Yemekler":["#ff9136","#b3530c"],"Hayvanlar":["#a9d83c","#648519"],"Almanya'da yaşam":["#ff7490","#b2375a"],"Mühendislik":["#b7c5d3","#6f7f8f"],"TestDaF":["#fff06a","#b39a12"],[OZ]:["#e6d9ef","#a48fb3"],
   "Zıt anlam":["#5fc3ff","#1f7ab3"],"Eş anlam":["#b79dff","#6c4ec0"],"Bağlaçlar":["#4cdab1","#15866a"],"Verben mit Präposition":["#f29bea","#a5489d"]};
 const serit=a=>"linear-gradient(90deg,"+a.map((k,i)=>`${RENK[k][0]} ${i*100/a.length}% ${(i+1)*100/a.length}%`).join(",")+") 0 100%/100% 9px no-repeat,#44354d";
 const SEVIYE=["A1","A2","B1","B2","C1"];
@@ -8507,6 +8640,7 @@ function boya(b,k){
   return b;
 }
 const SIMGE={
+  [OZ]:'<path d="M4 6h10M4 11h7M4 16h5M13 19.500l.700-3 6-6 2.300 2.300-6 6z"/>',
   "Yemekler":'<path d="M6 3v6a3 3 0 0 0 6 0V3M9 3v18M18 21V3c-2.500 1.500-3.500 5-3.500 10H18"/>',
   "Hayvanlar":'<circle cx="5.500" cy="11" r="1.700"/><circle cx="9.500" cy="6" r="1.700"/><circle cx="14.500" cy="6" r="1.700"/><circle cx="18.500" cy="11" r="1.700"/><path d="M12 11.500c-3 0-5.500 3-5.500 5.500 0 3 3.500 2.500 5.500 2.500s5.500.500 5.500-2.500c0-2.500-2.500-5.500-5.500-5.500z"/>',
   "Almanya'da yaşam":'<path d="M3.500 11.500L12 4l8.500 7.500M6 10v10h12V10M10 20v-5.500h4V20"/>',
@@ -8540,6 +8674,7 @@ for(const k of KAT){
   b.onclick=()=>setCfg({tog:k});$("lvs").append(b);
   const c=b.cloneNode(true);c.onclick=()=>{pickSet=degis(pickSet,k);drawPick()};$("pLvs").append(c);
 }
+{const b=kart(OZ,"");b.id="bOz";b.type="button";b.prepend(yon());b.onclick=()=>Rm.oz?setCfg({tog:OZ}):ozAc();$("oz").prepend(b)}
 document.querySelectorAll("#dirs button").forEach(b=>b.onclick=()=>setCfg({dir:b.dataset.d}));
 $("sSec").onchange=()=>setCfg({sec:+$("sSec").value});
 $("art").onchange=()=>setCfg({art:$("art").checked});
